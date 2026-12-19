@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { FindOptionsWhere, Repository } from 'typeorm';
+import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
+import { UserRole } from '../auth/entities/user.entity';
 import { Todo } from './entities/todo.entity';
 import { CreateTodoDto } from './dto/create-todo.dto';
 import { UpdateTodoDto } from './dto/update-todo.dto';
@@ -12,37 +14,33 @@ export class TodosService {
     private readonly todoRepository: Repository<Todo>,
   ) {}
 
-  async create(createTodoDto: CreateTodoDto): Promise<Todo> {
-    const todo = this.todoRepository.create(createTodoDto);
+  async create(dto: CreateTodoDto, actor: AuthenticatedUser): Promise<Todo> {
+    const todo = this.todoRepository.create({ ...dto, userId: actor.id });
     return this.todoRepository.save(todo);
   }
 
-  async findAll(): Promise<Todo[]> {
-    return this.todoRepository.find({
-      order: { createdAt: 'DESC' },
-    });
+  async findAll(actor: AuthenticatedUser): Promise<Todo[]> {
+    const where: FindOptionsWhere<Todo> = actor.role === UserRole.ADMIN ? {} : { userId: actor.id };
+    return this.todoRepository.find({ where, order: { createdAt: 'DESC' } });
   }
 
-  async findOne(id: number): Promise<Todo> {
-    const todo = await this.todoRepository.findOneBy({ id });
-
-    if (!todo) {
-      throw new NotFoundException(`Todo with ID ${id} not found`);
-    }
-
+  async findOne(id: number, actor: AuthenticatedUser): Promise<Todo> {
+    const where: FindOptionsWhere<Todo> =
+      actor.role === UserRole.ADMIN ? { id } : { id, userId: actor.id };
+    const todo = await this.todoRepository.findOneBy(where);
+    if (!todo) throw new NotFoundException('Todo not found');
     return todo;
   }
 
-  async update(id: number, updateTodoDto: UpdateTodoDto): Promise<Todo> {
-    const todo = await this.findOne(id);
-    Object.assign(todo, updateTodoDto);
+  async update(id: number, dto: UpdateTodoDto, actor: AuthenticatedUser): Promise<Todo> {
+    const todo = await this.findOne(id, actor);
+    Object.assign(todo, dto);
     return this.todoRepository.save(todo);
   }
 
-  async remove(id: number): Promise<{ message: string }> {
-    const todo = await this.findOne(id);
+  async remove(id: number, actor: AuthenticatedUser): Promise<{ message: string }> {
+    const todo = await this.findOne(id, actor);
     await this.todoRepository.remove(todo);
-
     return { message: 'Todo deleted successfully' };
   }
 }

@@ -1,54 +1,50 @@
 import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Delete,
-  Param,
-  ParseIntPipe,
+  Controller, Get, Post, Body, Patch, Delete, Param, ParseIntPipe, UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { TodosService } from './todos.service';
 import { CreateTodoDto } from './dto/create-todo.dto';
 import { UpdateTodoDto } from './dto/update-todo.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 
 @ApiTags('Todos')
+@ApiBearerAuth()
 @Controller('todos')
+@UseGuards(JwtAuthGuard)
 export class TodosController {
   constructor(private readonly todosService: TodosService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Create a new todo' })
+  @ApiOperation({ summary: 'Create a todo for the authenticated user' })
   @ApiResponse({ status: 201, description: 'Todo created successfully' })
-  create(@Body() createTodoDto: CreateTodoDto) {
-    return this.todosService.create(createTodoDto);
+  create(@Body() dto: CreateTodoDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.todosService.create(dto, user);
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all todos' })
-  findAll() {
-    return this.todosService.findAll();
+  @ApiOperation({ summary: 'ADMIN sees all todos; USER sees only their own' })
+  findAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.todosService.findAll(user);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get a todo by ID' })
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.todosService.findOne(id);
+  findOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthenticatedUser) {
+    return this.todosService.findOne(id, user);
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Update a todo' })
   update(
     @Param('id', ParseIntPipe) id: number,
-    @Body() updateTodoDto: UpdateTodoDto,
+    @Body() dto: UpdateTodoDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.todosService.update(id, updateTodoDto);
+    return this.todosService.update(id, dto, user);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete a todo' })
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.todosService.remove(id);
+  remove(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthenticatedUser) {
+    return this.todosService.remove(id, user);
   }
 }

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -19,8 +19,9 @@ export class AdminController {
   @Get('users')
   @ApiOperation({ summary: 'List users (ADMIN only)' })
   async listUsers() {
-    const users = await this.users.find({ select: { id: true, name: true, email: true, role: true, createdAt: true } });
-    return users;
+    return this.users.find({
+      select: { id: true, name: true, email: true, role: true, createdAt: true },
+    });
   }
 
   @Patch('users/:id/role')
@@ -30,10 +31,7 @@ export class AdminController {
     @Body() dto: UpdateRoleDto,
   ) {
     const user = await this.users.findOneBy({ id });
-    if (!user) {
-      const { NotFoundException } = await import('@nestjs/common');
-      throw new NotFoundException('User not found');
-    }
+    if (!user) throw new NotFoundException('User not found');
     user.role = dto.role;
     const saved = await this.users.save(user);
     return { id: saved.id, name: saved.name, email: saved.email, role: saved.role };
